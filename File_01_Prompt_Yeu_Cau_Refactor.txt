@@ -1,0 +1,66 @@
+========================================================================
+FILE 01: PROMPT YÊU CẦU CODE REVIEW & REFACTOR (CHUẨN SENIOR BACKEND DEVELOPER)
+========================================================================
+
+Đóng vai trò là một Senior Backend Developer và Chuyên gia Code Review (Code Reviewer). 
+Dưới đây là mã nguồn của phiên bản API đầu tiên (Bài tập 03) quản lý chức năng tạo mới người dùng (User Management). 
+Hiện tại, mã nguồn này hoạt động được nhưng thiết kế còn thô sơ, chưa tối ưu và vi phạm nhiều tiêu chuẩn coding của dự án Production.
+
+Nhiệm vụ của bạn là thực hiện các bước sau:
+1. PHÂN TÍCH MÃ NGUỒN CŨ:
+   - Chỉ ra các "Mùi code" (Code Smells) cụ thể đang tồn tại.
+   - Xác định Nợ kỹ thuật (Technical Debt) tiềm ẩn nếu đưa đoạn code này lên Production.
+   - Chỉ ra các điểm vi phạm nguyên lý SOLID (đặc biệt là nguyên lý Đơn nhiệm - Single Responsibility Principle).
+
+2. THỰC HIỆN REFACTOR (TÁI CẤU TRÚC):
+   - Tách lớp Validation: Đưa toàn bộ các logic kiểm tra tính hợp lệ của dữ liệu (null/empty, sai định dạng, check tồn tại trong database) ra khỏi Service chính sang một thành phần chuyên biệt.
+   - Cấu trúc Global Exception Handler: Thiết kế một class xử lý ngoại lệ tập trung sử dụng anotation @RestControllerAdvice trong Spring Boot. Gom toàn bộ các lỗi liên quan đến Validation và Business logic về chung một cấu trúc DTO duy nhất (ErrorResponse DTO) trả về định dạng JSON đồng nhất kèm mã lỗi HTTP chuẩn (400 Bad Request, 500 Internal Server Error).
+   - Bổ sung Logging chuyên nghiệp: Thay thế toàn bộ các lệnh in log thủ công. Sử dụng thư viện SLF4J để ghi log rõ ràng tại các điểm mấu chốt: khi bắt đầu nhận request, khi có cảnh báo/lỗi xảy ra (kèm chi tiết lỗi), và khi kết thúc xử lý thành công.
+
+3. LẬP BÁO CÁO TÓM TẮT (IMPROVEMENT SUMMARY):
+   - Tạo bảng so sánh đối chiếu trực quan: "Mã nguồn trước Refactor vs Sau Refactor đã cải thiện được điều gì?" dựa trên các tiêu chí: Xử lý ngoại lệ, Tính đơn nhiệm, Khả năng mở rộng, Khả năng bảo trì và Quản lý log.
+
+------------------------------------------------------------------------
+[DƯỚI ĐÂY LÀ MÃ NGUỒN CŨ CỦA BÀI TẬP 03 ĐỂ BẠN TIẾN HÀNH PHÂN TÍCH]
+// UserService.java (Phiên bản cũ - Chưa tối ưu)
+package com.example.demo.service;
+
+import com.example.demo.dto.UserDto;
+import com.example.demo.entity.User;
+import com.example.demo.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+@Service
+public class UserService {
+
+    @Autowired
+    private UserRepository userRepository;
+
+    public User createUser(UserDto userDto) {
+        System.out.println("Bắt đầu tạo user: " + userDto.getUsername());
+
+        if (userDto.getUsername() == null || userDto.getUsername().isEmpty()) {
+            System.out.println("Lỗi: Username trống!");
+            throw new RuntimeException("Username không được để trống");
+        }
+        if (userDto.getEmail() == null || !userDto.getEmail().contains("@")) {
+            System.out.println("Lỗi: Email sai định dạng!");
+            throw new RuntimeException("Email không hợp lệ");
+        }
+        if (userRepository.existsByEmail(userDto.getEmail())) {
+            System.out.println("Lỗi: Email đã tồn tại!");
+            throw new RuntimeException("Email đã được sử dụng trong hệ thống");
+        }
+
+        User user = new User();
+        user.setUsername(userDto.getUsername());
+        user.setEmail(userDto.getEmail());
+        user.setPassword(userDto.getPassword()); 
+        
+        User savedUser = userRepository.save(user);
+        System.out.println("Tạo user thành công với ID: " + savedUser.getId());
+        
+        return savedUser;
+    }
+}
